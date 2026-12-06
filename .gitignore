@@ -1,0 +1,16 @@
+node_modules/
+.env
+.env.*
+!.env.example
+dist/
+build/
+coverage/
+*.log
+*.exe
+*.dll
+*.pdb
+secrets/
+wallet/
+*.key
+*.pem
+.DS_Store
