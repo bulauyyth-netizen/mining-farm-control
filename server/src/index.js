@@ -3,6 +3,7 @@ import helmet from "helmet";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { MINING_DEFAULTS } from "@farm-control/shared";
+import { authConfigured, registerAuthRoutes, requireAdmin } from "./auth.js";
 
 const app = express();
 const port = Number(process.env.PORT || 3001);
@@ -15,28 +16,34 @@ app.use(helmet({
       scriptSrc: ["'self'"],
       styleSrc: ["'self'", "'unsafe-inline'"],
       imgSrc: ["'self'", "data:"],
-      connectSrc: ["'self'"]
+      connectSrc: ["'self'"],
+      formAction: ["'self'"],
+      frameAncestors: ["'none'"]
     }
   }
 }));
-app.use(express.json({ limit: "32kb" }));
+app.use(express.json({ limit: "16kb" }));
 
-// Read-only starter API. No agent enrollment, wallet secrets, or remote
-// execution endpoints are exposed in this initial deployment.
+registerAuthRoutes(app);
+
+// Public health endpoint contains no operational information.
 app.get("/api/health", (_req, res) => {
+  res.set("Cache-Control", "no-store");
   res.json({ ok: true, service: "mining-farm-control-api" });
 });
 
-app.get("/api/config/defaults", (_req, res) => {
+// All operational data is behind administrator authentication.
+app.get("/api/config/defaults", requireAdmin, (_req, res) => {
+  res.set("Cache-Control", "no-store");
   res.json({ mining: MINING_DEFAULTS });
 });
 
-app.get("/api/nodes", (_req, res) => {
+app.get("/api/nodes", requireAdmin, (_req, res) => {
+  res.set("Cache-Control", "no-store");
   res.json({ nodes: [], note: "No agents enrolled yet." });
 });
 
-// Serve the built dashboard from the same origin as the API.
-app.use(express.static(dashboardDist));
+app.use(express.static(dashboardDist, { index: false }));
 app.get("*", (req, res, next) => {
   if (req.path.startsWith("/api/")) return next();
   res.sendFile(path.join(dashboardDist, "index.html"), (error) => {
@@ -50,5 +57,5 @@ app.use((err, _req, res, _next) => {
 });
 
 app.listen(port, "0.0.0.0", () => {
-  console.log(`Mining Farm Control listening on port ${port}`);
+  console.log(`Mining Farm Control listening on port ${port}; admin auth ${authConfigured() ? "configured" : "NOT CONFIGURED"}`);
 });
